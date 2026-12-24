@@ -14,7 +14,8 @@ from ..config import Config, llave
 def pista_oido(config: Config) -> str:
     """Contexto para Whisper en español natural. Una lista suelta de nombres (o en
     mayúsculas) le cambia el estilo y lo confunde al inicio de la frase."""
-    return (f"{config.usuario.nombre} conversa en español con {config.nombre}, su asistente de voz. "
+    quien = config.usuario.nombre or "Una persona"
+    return (f"{quien} conversa en español con {config.nombre}, su asistente de voz. "
             f"A veces nombra: {config.oido.pistas}.")
 
 
@@ -39,13 +40,16 @@ def crear_oido(config: Config):
     if o.motor in ("groq", "auto"):
         clave = llave("GROQ_API_KEY")
         if clave:
-            from pipecat.services.groq.stt import GroqSTTService
+            from .oido import OidoResiliente, WhisperLocal
 
             modelo = modelo_groq(clave, o.modelo_nube)
-            logger.info(f"Oído: {modelo} en Groq")
-            return GroqSTTService(
+            otro = "whisper-large-v3-turbo" if modelo == "whisper-large-v3" else "whisper-large-v3"
+            logger.info(f"Oído: {modelo} en Groq (respaldo: {otro} y Whisper {o.modelo} en tu PC)")
+            return OidoResiliente(
                 api_key=clave,
-                settings=GroqSTTService.Settings(
+                modelos=[modelo, otro],
+                local=WhisperLocal(o.modelo, o.idioma or "es", pista_oido(config)),
+                settings=OidoResiliente.Settings(
                     model=modelo, language=Language(o.idioma or "es"), prompt=pista_oido(config), temperature=0.0
                 ),
             )
@@ -87,9 +91,14 @@ async def crear_voz(config: Config, probar: bool = True):
             logger.warning("Uso la voz local Kokoro como respaldo.")
             motor = "kokoro"
     if motor == "edge":
-        from .voz_edge import EdgeTTSService
+        from .voz_edge import EdgeTTSService, respaldo_kokoro
 
-        return EdgeTTSService(voz=v.edge_voz, velocidad=v.edge_velocidad, text_transforms=filtros)
+        carpeta = config.carpeta_modelos / "kokoro"
+        respaldo = None
+        if v.respaldo == "kokoro" and (carpeta / "kokoro-v1.0.onnx").exists():
+            respaldo = respaldo_kokoro(str(carpeta / "kokoro-v1.0.onnx"), str(carpeta / "voices-v1.0.bin"),
+                                       v.kokoro_voz, v.kokoro_velocidad)
+        return EdgeTTSService(voz=v.edge_voz, velocidad=v.edge_velocidad, text_transforms=filtros, respaldo=respaldo)
 
     from pipecat.services.kokoro.tts import KokoroTTSService
 

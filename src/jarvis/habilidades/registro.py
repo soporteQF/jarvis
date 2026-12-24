@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -42,6 +43,34 @@ class Habilidad:
     riesgosa: bool = False
 
 
+# Acciones cuyo resultado ya es la respuesta ("Abriendo Spotify.", "Luces prendidas."). Si el pedido era de un
+# solo paso, Jarvis lo dice directo y no le pide a la IA una segunda vuelta solo para repetirlo: ahorra
+# 0,5 a 1,5 s por pedido y la mitad de los pedidos del cupo gratis de la nube.
+SE_EXPLICAN_SOLAS = {
+    "abrir_app", "cerrar_app", "volumen", "multimedia", "abrir_sitio", "buscar_google", "buscar_youtube",
+    "abrir_carpeta", "abrir_archivo", "crear_carpeta", "ventana", "abrir_ajuste", "brillo", "modo_oscuro",
+    "captura_pantalla", "luces", "tele", "fire_tv", "poner_alarma", "temporizador", "quitar_alarma",
+    "apagar_alarma", "posponer_alarma", "recordar_algo", "terminar_pendiente", "borrar_recordatorio",
+    "abrir_proyecto", "abrir", "cambiar_ventana", "recordar", "olvidar", "bloquear_pc", "cancelar_apagado",
+    "abrir_en_navegador", "codigo_tele",
+}
+_VARIOS_PASOS = re.compile(r"(,|;|\by\b|\bluego\b|\bdespu[eé]s\b|\bentonces\b|\bpara que\b|\bhasta\b)", re.I)
+
+
+def un_solo_paso(contexto) -> bool:
+    """¿El último pedido del usuario era de una sola cosa? (si trae "y luego…", la IA tiene que seguir)."""
+    try:
+        for m in reversed(contexto.get_messages()):
+            if isinstance(m, dict) and m.get("role") == "user":
+                texto = m.get("content")
+                texto = texto if isinstance(texto, str) else " ".join(
+                    p.get("text", "") for p in texto or [] if isinstance(p, dict))
+                return not _VARIOS_PASOS.search(texto)
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
 class Registro:
     def __init__(self) -> None:
         self._habilidades: dict[str, Habilidad] = {}
@@ -55,6 +84,8 @@ class Registro:
         self.grupos: dict[str, str] = {}
         # Lo último que hizo una herramienta: si el cerebro falla después, igual se confirma en voz.
         self.ultimo_hecho: tuple[float, str, Resultado] | None = None
+        # Lo que Jarvis dice directo, sin segunda vuelta de la IA (por id de llamada).
+        self.para_decir: dict[str, str] = {}
 
     def agregar(self, habilidad: Habilidad) -> None:
         self._habilidades[habilidad.nombre] = habilidad
@@ -128,6 +159,14 @@ class Registro:
                     "instruccion": "Haz esta pregunta al usuario en una frase y espera su respuesta. "
                     "Todavía no se hizo nada; no digas que ya está hecho.",
                 })
+                return
+            if (nombre in SE_EXPLICAN_SOLAS and resultado.ok and resultado.texto and resultado.control is None
+                    and un_solo_paso(getattr(params, "context", None))):
+                from pipecat.frames.frames import FunctionCallResultProperties
+
+                self.para_decir[params.tool_call_id] = resultado.texto
+                await params.result_callback(resultado.para_ia(),
+                                             properties=FunctionCallResultProperties(run_llm=False))
                 return
             await params.result_callback(resultado.para_ia())
 

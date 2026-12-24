@@ -6,6 +6,7 @@ Necesita internet; si falla, Jarvis usa Kokoro, que es 100% local.
 
 from __future__ import annotations
 
+import asyncio
 from collections import OrderedDict
 from collections.abc import AsyncGenerator
 
@@ -82,7 +83,9 @@ class EdgeTTSService(TTSService):
 
     MAX_CACHE = 300
 
-    def __init__(self, *, voz: str = "es-PE-AlexNeural", velocidad: str = "+0%", **kwargs):
+    TIEMPO_PRIMER_AUDIO = 6.0  # si Edge no manda nada en este tiempo, se usa el respaldo
+
+    def __init__(self, *, voz: str = "es-PE-AlexNeural", velocidad: str = "+0%", respaldo=None, **kwargs):
         super().__init__(
             push_start_frame=True,
             push_stop_frames=True,
@@ -93,6 +96,9 @@ class EdgeTTSService(TTSService):
         self._voz = voz
         self._velocidad = velocidad
         self._cache: OrderedDict[str, bytes] = OrderedDict()
+        # Voz local (Kokoro) para cuando Edge falla a mitad de la conversación: antes esa frase no sonaba.
+        self._respaldo = respaldo
+        self.fallas = 0
 
     def can_generate_metrics(self) -> bool:
         return True
@@ -123,9 +129,39 @@ class EdgeTTSService(TTSService):
         for i in range(0, len(audio), paso):
             yield TTSAudioRawFrame(audio=audio[i : i + paso], sample_rate=TASA, num_channels=1, context_id=context_id)
 
-    async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame, None]:
+    async def _edge(self, text: str, context_id: str):
         import edge_tts
 
+        decodificador = DecodificadorProgresivo()
+        completo = bytearray()
+        comunicar = edge_tts.Communicate(text, self._voz, rate=self._velocidad)
+        flujo = comunicar.stream().__aiter__()
+        primero = True
+        while True:
+            try:
+                parte = await asyncio.wait_for(flujo.__anext__(), self.TIEMPO_PRIMER_AUDIO if primero else 15.0)
+            except StopAsyncIteration:
+                break
+            if parte["type"] != "audio":
+                continue
+            nuevo = decodificador.agregar(parte["data"])
+            if nuevo:
+                primero = False
+                await self.stop_ttfb_metrics()
+                completo.extend(nuevo)
+                for f in self._trozos(nuevo, context_id):
+                    yield f
+        resto = decodificador.terminar()
+        if resto:
+            completo.extend(resto)
+            for f in self._trozos(resto, context_id):
+                yield f
+        if not completo:
+            raise RuntimeError("edge-tts no devolvió audio")
+        self._guardar(text, bytes(completo))
+
+    async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame, None]:
+        sono = False
         try:
             await self.start_tts_usage_metrics(text)
             guardado = self._cache.get(self._clave(text))
@@ -135,26 +171,44 @@ class EdgeTTSService(TTSService):
                 for f in self._trozos(guardado, context_id):
                     yield f
                 return
-            decodificador = DecodificadorProgresivo()
-            completo = bytearray()
-            comunicar = edge_tts.Communicate(text, self._voz, rate=self._velocidad)
-            async for parte in comunicar.stream():
-                if parte["type"] != "audio":
-                    continue
-                nuevo = decodificador.agregar(parte["data"])
-                if nuevo:
-                    await self.stop_ttfb_metrics()
-                    completo.extend(nuevo)
-                    for f in self._trozos(nuevo, context_id):
-                        yield f
-            resto = decodificador.terminar()
-            if resto:
-                completo.extend(resto)
-                for f in self._trozos(resto, context_id):
-                    yield f
-            self._guardar(text, bytes(completo))
+            async for f in self._edge(text, context_id):
+                sono = True
+                yield f
         except Exception as e:  # noqa: BLE001
-            logger.warning(f"Voz de Edge falló: {e}")
-            yield ErrorFrame(error=f"Voz de Edge falló: {e}")
+            self.fallas += 1
+            logger.warning(f"Voz de Edge falló: {e!r}")
+            if sono:
+                return  # ya dijo parte de la frase; repetirla con otra voz suena peor
+            audio = await self._con_respaldo(text)
+            if audio:
+                await self.stop_ttfb_metrics()
+                for f in self._trozos(audio, context_id):
+                    yield f
+            else:
+                yield ErrorFrame(error=f"Voz de Edge falló: {e}")
         finally:
             await self.stop_ttfb_metrics()
+
+    async def _con_respaldo(self, texto: str) -> bytes | None:
+        if self._respaldo is None:
+            return None
+        try:
+            return await asyncio.to_thread(self._respaldo, texto)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"La voz de respaldo tampoco pudo: {e}")
+            return None
+
+
+def respaldo_kokoro(modelo: str, voces: str, voz: str = "em_alex", velocidad: float = 1.05):
+    """Devuelve una función texto -> PCM 24 kHz con Kokoro (se carga la primera vez que se usa)."""
+    estado = {"motor": None}
+
+    def decir(texto: str) -> bytes:
+        if estado["motor"] is None:
+            from kokoro_onnx import Kokoro
+
+            estado["motor"] = Kokoro(modelo, voces)
+        muestras, tasa = estado["motor"].create(texto, voice=voz, speed=velocidad, lang="es")
+        return (np.clip(muestras, -1, 1) * 32767).astype(np.int16).tobytes()
+
+    return decir

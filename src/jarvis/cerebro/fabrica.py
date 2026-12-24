@@ -32,6 +32,10 @@ PREFERIDOS = {
 }
 
 
+# Modelos que la nube dijo tener al arrancar (para no pasar a un respaldo que no existe).
+VISTOS: dict[str, set[str]] = {}
+
+
 def modelo_disponible(motor: str, modelo: str, clave: str | None, url: str | None = None) -> tuple[str, str]:
     """Comprueba en la nube que el modelo existe; si no, elige otro disponible.
 
@@ -48,6 +52,8 @@ def modelo_disponible(motor: str, modelo: str, clave: str | None, url: str | Non
         ids = {str(m.get("id", "")).removeprefix("models/") for m in r.json().get("data", [])}
     except Exception:  # noqa: BLE001
         return modelo, ""
+    if ids:
+        VISTOS[motor] = ids
     if not ids or modelo in ids:
         return modelo, ""
     for candidato in PREFERIDOS[motor]:
@@ -141,7 +147,7 @@ def crear_llm(config: Config, instrucciones: str, motor: str | None = None, mode
     if "gpt-oss" in c.modelo:
         extra["reasoning_effort"] = "low"  # piensa poco y responde rápido, mejor para voz
     # Si la nube pone límite, se pasa un rato a otro modelo de la misma nube (cada uno tiene su cupo).
-    respaldos = [m for m in PREFERIDOS.get(motor, []) if m != c.modelo]
+    respaldos = [m for m in PREFERIDOS.get(motor, []) if m != c.modelo and (motor not in VISTOS or m in VISTOS[motor])]
     return CerebroResiliente(
         respaldos=respaldos,
         api_key=llave_api,

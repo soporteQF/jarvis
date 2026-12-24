@@ -103,9 +103,10 @@ async def test_conversacion_recuerda_y_olvida(config, plataforma):
     memoria = abrir_memoria()
     assert memoria.listar() == []  # "olvida eso" lo borró
     sistemas = [p["messages"][0]["content"] for p in falso.pedidos]
-    # 1) pide recordar, 2) responde al resultado, 3) "hola" ya ve el recuerdo, 4) tras olvidar ya no
+    # 1) pide recordar (el resultado se dice directo, sin otra vuelta), 2) "hola" ya ve el recuerdo,
+    # 3) tras olvidar ya no
     assert "mi hija se llama ana" not in sistemas[0].lower()
-    assert "mi hija se llama ana" in sistemas[2].lower()
+    assert "mi hija se llama ana" in sistemas[1].lower()
     assert "mi hija se llama ana" not in sistemas[-1].lower()
     assert any("lo olvidé" in d.lower() for d in consola.dichos)
     assert [h["texto"] for h in memoria.historial() if h["rol"] == "tu"][:1] == ["recuerda que mi hija se llama Ana"]

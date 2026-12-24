@@ -16,17 +16,19 @@ NUCLEO = {"sistema", "web", "tiempo", "memoria", "general"}
 
 PALABRAS = {
     "agenda": r"recuerd|recordar|recordatorio|pendiente|alarma|despert|temporizador|timer|minuto|avisa|agenda|"
-              r"manana|tarea|minero|estrategia|resumen|buenas noches|a las \d|posp",
+              r"manana|tarea|minero|estrategia|resumen|buenas noches|a las \d|posp|lunes|martes|miercoles|jueves|"
+              r"viernes|sabado|domingo|semana|tengo algo|cita|reunion",
     "casa": r"luz|luces|foco|lampara|tele|televisor|television|fire|netflix|youtube en|prende|apaga|enciende|"
             r"escena|color|cuarto|sala|dormitorio|cocina|brillo de|dispositivo|casa",
-    "archivos": r"archivo|carpeta|descarga|documento|escritorio|pdf|excel|word|foto|imagen|video|mueve|copia|"
+    "archivos": r"archivo|carpeta|descarg|baje|bajado|documento|escritorio|pdf|excel|word|foto|imagen|video|mueve|copia|"
                 r"renombra|borra|elimina|papelera|guarda|onedrive|disco",
-    "pc": r"ventana|ajuste|configuracion|brillo|oscuro|claro|portapapeles|copiado|captura|pantallazo|bateria|"
+    "pc": r"ventana|cierra todo|cierrame todo|todo cerrado|ajuste|configuracion|brillo|oscuro|claro|portapapeles|copiado|captura|pantallazo|bateria|"
           r"memoria ram|cpu|procesador|disco|wifi|bluetooth|pantalla",
     "navegador": r"navegador|chrome|edge|firefox|brave|opera|pagina|pestana|web|link|enlace|resultado|leeme|"
-                 r"lee|resume|atras|adelante|baja|sube",
+                 r"lee|resume|atras|adelante|baja|sube|busca|receta|noticia|correo|gmail",
     "manos": r"clic|click|presiona|toca|escribe|teclea|boton|pantalla|mira|ves|ventana|desplaza|scroll|"
-             r"comando|powershell|terminal|selecciona|marca|pega|copia",
+             r"comando|powershell|terminal|selecciona|marca|pega|copia|spotify|whatsapp|mensaje|manda|envia|"
+             r"chat|dentro de",
     "codigo": r"codigo|proyecto|repo|repositorio|vs code|visual studio|claude|programa|bug|commit",
     "mercado": r"precio|mnq|mes\b|nasdaq|s&p|sp500|dow|oro|petroleo|bitcoin|btc|eth|dolar|euro|vix|futuro|"
                r"mercado|bolsa|cotiza|grafico",

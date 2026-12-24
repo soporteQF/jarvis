@@ -225,8 +225,13 @@ async def correr_voz(config: Config, consola: Consola, controles: Controles | No
         al_casi=consola.casi,
         al_pedido=consola.tu,
     )
+    from .voz.turnos import estrategias_de_turno
+
     usuario, asistente = LLMContextAggregatorPair(
-        contexto, user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer(params=PARAMETROS_VAD))
+        contexto,
+        user_params=LLMUserAggregatorParams(
+            vad_analyzer=SileroVADAnalyzer(params=PARAMETROS_VAD), user_turn_strategies=estrategias_de_turno()
+        ),
     )
     pipeline = Pipeline(
         [
@@ -310,10 +315,8 @@ def arrancar_avisador(config: Config, plataforma, registro, worker, consola, con
 
 
 # Detector de voz: algo más sensible que el de fábrica (los micrófonos de laptop son bajitos)
-# y tolera pausas cortas sin partir la frase en pedazos.
-from pipecat.audio.vad.vad_analyzer import VADParams  # noqa: E402
-
-PARAMETROS_VAD = VADParams(confidence=0.6, start_secs=0.2, stop_secs=0.3, min_volume=0.35)
+# y tolera las dudas normales sin partir la frase en pedazos (ver voz/turnos.py).
+from .voz.turnos import PARAMETROS_VAD_NUEVOS as PARAMETROS_VAD  # noqa: E402
 
 LENTAS = {"buscar_en_internet", "clima", "ver_pantalla", "buscar_youtube"}
 FRASES_COMUNES = [

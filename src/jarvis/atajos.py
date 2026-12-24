@@ -47,8 +47,26 @@ AVISOS_ERROR = {
     "tiempo": "Mi cerebro tardó demasiado en contestar. ¿Me lo repites?",
     "servidor": "La nube de mi cerebro está fallando ahora mismo. Inténtalo en un momento.",
     "herramienta": "Me trabé armando esa acción. ¿Me lo repites con otras palabras?",
+    "vacio": "No te entendí bien. ¿Me lo dices de otra forma?",
     "otro": "Me trabé pensando esa respuesta. ¿Me lo repites?",
 }
+
+
+def aviso_de_limite(espera: float | None, diario: bool) -> str:
+    """El cupo gratis de la nube se acabó: cuánto falta de verdad, en palabras."""
+    if not diario and (espera is None or espera < 90):
+        return AVISOS_ERROR["limite"]
+    if espera is None:
+        cuando = "más tarde"
+    elif espera < 90:
+        cuando = "en un minuto"
+    elif espera < 3600:
+        cuando = f"en unos {round(espera / 60)} minutos"
+    else:
+        horas = round(espera / 3600)
+        cuando = "en una hora" if horas <= 1 else f"en unas {horas} horas"
+    return (f"Por ahora se me acabó el cupo gratis para pensar; vuelvo {cuando}. "
+            "Mientras, las órdenes directas como abrir apps, luces o volumen siguen funcionando.")
 AVISO_REPETIDO = "Sigo sin poder pensar esa. Dame unos segundos."
 CEREBRO_RECHAZADO = (
     "Mi cerebro en la nube rechazó la conexión: puede que el modelo ya no exista o que la llave no sirva. "
@@ -99,9 +117,25 @@ class ProcesadorAtajos(FrameProcessor):
         self._sin_cerebro = sin_cerebro
         self._ultimo_aviso_error = 0.0
         self._al_resolver = al_resolver
+        self._pedidos = 0  # cuántos pedidos (turnos con texto) llegaron
+
+    ESPERA_SIN_PEDIDO = 3.0
+
+    async def _vigilar_turno(self, marca: int) -> None:
+        """Terminaste de hablar pero no salió ningún pedido (era ruido o el oído no entendió nada):
+        Jarvis vuelve a escuchar en vez de quedarse "pensando" 25 s."""
+        await asyncio.sleep(self.ESPERA_SIN_PEDIDO)
+        if self._pedidos == marca:
+            await self.push_frame(OrdenJarvisFrame(accion="escuchar"), FrameDirection.UPSTREAM)
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
+        from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+        if isinstance(frame, UserStoppedSpeakingFrame) and direction == FrameDirection.DOWNSTREAM:
+            self.create_task(self._vigilar_turno(self._pedidos))
+        elif isinstance(frame, LLMContextFrame) and direction == FrameDirection.DOWNSTREAM:
+            self._pedidos += 1
         if isinstance(frame, ErrorFrame) and direction == FrameDirection.UPSTREAM:
             await self._error_de_la_ia(frame)
             await self.push_frame(frame, direction)
@@ -151,6 +185,11 @@ class ProcesadorAtajos(FrameProcessor):
         from .cerebro.resiliente import clasificar
 
         procesador = frame.processor
+        from pipecat.services.stt_service import STTService
+        from pipecat.services.tts_service import TTSService
+
+        if isinstance(procesador, (TTSService, STTService)):
+            return  # una falla de la voz o del oído no es "el cerebro" (se avisa donde ocurre)
         definitivo = procesador is not None and getattr(procesador, "is_usable", True) is False
         if definitivo:
             # Llave rechazada o modelo que no existe: la IA ya no aceptará más trabajo.
@@ -175,6 +214,13 @@ class ProcesadorAtajos(FrameProcessor):
         logger.warning(f"El cerebro falló ({tipo}): {frame.error}")
         repetido = tipo == self._ultimo_tipo_aviso and ahora - self._ultimo_aviso_error < 20
         self._ultimo_aviso_error, self._ultimo_tipo_aviso = ahora, tipo
+        if tipo == "limite":
+            from .cerebro.resiliente import es_limite_diario, espera_pedida
+
+            causa = excepcion if excepcion is not None else getattr(procesador, "ultimo_error", None)
+            texto = aviso_de_limite(espera_pedida(causa) if causa else None, bool(causa) and es_limite_diario(causa))
+            await self.push_frame(TTSSpeakFrame(AVISO_REPETIDO if repetido and texto == AVISOS_ERROR["limite"] else texto))
+            return
         await self.push_frame(TTSSpeakFrame(AVISO_REPETIDO if repetido else AVISOS_ERROR.get(tipo, AVISOS_ERROR["otro"])))
 
     async def _resolver(self, texto: str, contexto=None) -> bool:
@@ -278,10 +324,20 @@ class NuncaCallado(FrameProcessor):
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         from pipecat.frames.frames import (
-            FunctionCallsStartedFrame, LLMFullResponseEndFrame, LLMFullResponseStartFrame, LLMTextFrame,
+            FunctionCallResultFrame, FunctionCallsStartedFrame, LLMFullResponseEndFrame, LLMFullResponseStartFrame,
+            LLMTextFrame,
         )
 
         await super().process_frame(frame, direction)
+        if isinstance(frame, FunctionCallResultFrame) and direction == FrameDirection.DOWNSTREAM:
+            texto = self._registro.para_decir.pop(frame.tool_call_id, None)
+            await self.push_frame(frame, direction)
+            if texto:
+                # La acción ya se explica sola: se dice directo, sin otra vuelta de la IA.
+                self._registro.ultimo_hecho = None
+                self._tras_herramienta = None
+                await self.push_frame(TTSSpeakFrame(texto))
+            return
         # Los contadores se reinician al terminar cada respuesta (el aviso de herramienta es urgente y
         # puede llegar antes que el inicio de la respuesta).
         if isinstance(frame, LLMFullResponseStartFrame):

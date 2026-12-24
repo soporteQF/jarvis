@@ -13,7 +13,10 @@ from aiohttp import web
 
 
 class LLMFalso:
-    def __init__(self):
+    def __init__(self, guion: list | None = None):
+        # guion: lo que hace en cada pedido, en orden (cuando se acaba, responde normal):
+        #   "vacio" | "colgado" | "429_diario" | "429_minuto" | "404" | ("texto", "...")
+        self.guion = list(guion or [])
         self.pedidos: list[dict] = []
         self._runner = None
         self.url = ""
@@ -45,9 +48,35 @@ class LLMFalso:
         return f"data: {json.dumps(datos)}\n\n".encode()
 
     async def _responder(self, pedido: web.Request) -> web.StreamResponse:
+        import asyncio
+
         cuerpo = await pedido.json()
         self.pedidos.append(cuerpo)
         mensajes = cuerpo["messages"]
+        paso = self.guion.pop(0) if self.guion else None
+        if paso == "429_diario":
+            return web.json_response({"error": {"message": f"Rate limit reached for model `{cuerpo['model']}` on "
+                                                "requests per day (RPD): Limit 100, Used 100, Requested 1. "
+                                                "Please try again in 2h13m5.2s.", "type": "requests", "code": "rate_limit_exceeded"}},
+                                     status=429)
+        if paso == "429_minuto":
+            return web.json_response({"error": {"message": "Rate limit reached on requests per minute (RPM): Limit 10. "
+                                                "Please try again in 20s.", "code": "rate_limit_exceeded"}}, status=429)
+        if paso == "404":
+            return web.json_response({"error": {"message": f"The model `{cuerpo['model']}` does not exist",
+                                                "code": "model_not_found"}}, status=404)
+        if paso == "colgado":
+            await asyncio.sleep(30)
+        r0 = None
+        if paso == "vacio" or isinstance(paso, tuple):
+            r0 = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+            await r0.prepare(pedido)
+            if isinstance(paso, tuple):
+                await r0.write(self._trozo({"role": "assistant", "content": paso[1]}))
+            await r0.write(self._trozo({}, "stop"))
+            await r0.write(b"data: [DONE]\n\n")
+            await r0.write_eof()
+            return r0
         r = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
         await r.prepare(pedido)
         ultimo = mensajes[-1]

@@ -25,7 +25,8 @@ _NOMBRES = "jarvis"
 
 def _armar_prefijos() -> tuple[re.Pattern, re.Pattern]:
     prefijos = re.compile(
-        rf"^((hey|hei|ey|oye|ok|okay|hola|buenas)\s+)?(({_NOMBRES})\s*)?"
+        r"^((eh+|este|ya|a ver|bueno|mira|oye|ok|okay)\s+)*"
+        rf"((hey|hei|ey|oye|ok|okay|hola|buenas)\s+)?(({_NOMBRES})\s*)?"
         r"((por favor|porfa|porfavor)\s+)?"
         r"((me )?(puedes|podrias|podras)\s+|quiero que\s+|necesito que\s+)?"
         r"((por favor|porfa)\s+)?"
@@ -49,6 +50,16 @@ _SI = {"si", "si hazlo", "si dale", "dale", "claro", "hazlo", "confirmo", "adela
        "okay", "si por favor", "si claro", "correcto", "afirmativo", "de una", "ya"}
 
 
+# "¿me puedes prender la luz?" -> "prende la luz"; Whisper a veces escribe "habre".
+_INFINITIVOS = {
+    "prender": "prende", "encender": "enciende", "apagar": "apaga", "abrir": "abre", "cerrar": "cierra",
+    "poner": "pon", "subir": "sube", "bajar": "baja", "buscar": "busca", "silenciar": "silencia",
+    "pausar": "pausa", "minimizar": "minimiza", "maximizar": "maximiza", "bloquear": "bloquea",
+    "reiniciar": "reinicia", "tomar": "toma", "activar": "activa", "desactivar": "desactiva", "quitar": "quita",
+    "habre": "abre", "havre": "abre", "abri": "abre", "pone": "pon",
+}
+
+
 def limpiar(texto: str) -> str:
     t = normalizar(texto)
     anterior = None
@@ -56,6 +67,9 @@ def limpiar(texto: str) -> str:
         anterior = t
         t = _PREFIJOS.sub("", t, count=1).strip()
         t = _SUFIJOS.sub("", t).strip()
+    primera, _, resto = t.partition(" ")
+    if primera in _INFINITIVOS:
+        t = f"{_INFINITIVOS[primera]} {resto}".strip()
     return t
 
 
@@ -124,7 +138,7 @@ def _archivos(t: str) -> Intencion | None:
     if re.fullmatch(rf"({_ABRIR}) (el )?(explorador|explorador de (archivos|windows)|este equipo|mi pc)", t):
         return Intencion("abrir_carpeta", {"carpeta": "explorador"})
     m = re.fullmatch(rf"({_ABRIR}) (la )?carpeta (?P<c>.+)", t)
-    if m:
+    if m and _es_un_nombre(m.group("c")) and not re.search(r"\b(esta|en)\b", m.group("c")):
         return Intencion("abrir_carpeta", {"carpeta": m.group("c")})
     m = re.fullmatch(
         rf"(abre|abreme|abrir|muestrame|pon) (el |la |lo )?(ultimo|ultima|mas reciente)( (?P<tipo>{_TIPO}))?"
@@ -136,7 +150,7 @@ def _archivos(t: str) -> Intencion | None:
         return Intencion("abrir_archivo", {"ultimo": True, "carpeta": m.group("c") or "descargas",
                                            "periodo": m.group("p") or m.group("p2") or "", "tipo": tipo or ""})
     m = re.fullmatch(rf"(que|cuales) (archivos )?(descargue|baje|he descargado|llegaron)( (?P<p>hoy|ayer|esta semana))?|"
-                     rf"(dime )?que hay (nuevo )?en (?P<c>{_CARPETAS})( (?P<p2>hoy|ayer))?|(dime )?que (archivos )?hay( ahi)?", t)
+                     rf"(dime )?que hay (nuevo )?en (?P<c>{_CARPETAS})( (?P<p2>hoy|ayer))?|(dime )?que archivos hay( ahi)?", t)
     if m:
         return Intencion("archivos_recientes", {"carpeta": m.group("c") or "descargas",
                                                 "periodo": m.group("p") or m.group("p2") or ""})
@@ -177,7 +191,7 @@ def _agenda(t: str) -> Intencion | None:
     if re.fullmatch(r"(buenos dias|buen dia|dame (mi|el) resumen( del dia)?|resumen del dia|que tengo (para )?hoy|"
                     r"mi resumen)", t):
         return Intencion("resumen_del_dia")
-    if re.fullmatch(r"(apaga|apagala|apaga la|para|para la|quita|quitala|detén|deten)( la)? alarma|apagala|"
+    if re.fullmatch(r"(apaga|apagala|apaga la|para|para la|quita|quitala|detén|deten)( la)? alarma|"
                     r"ya me (levante|desperte)|ya estoy despierto", t):
         return Intencion("apagar_alarma")
     m = re.fullmatch(r"(posponla|pospon|posponer|pospon la alarma|posponla por|dame|deja)( (?P<n>\w+) minutos)?( mas)?"
@@ -253,8 +267,8 @@ def _navegador(t: str) -> Intencion | None:
         (r"(ve a la |pasa a la )?(siguiente|proxima) pestana", "siguiente_pestana"),
         (r"(ve a la |vuelve a la )?pestana anterior", "anterior_pestana"),
         (r"(recarga|actualiza|refresca)( la| esta)? pagina", "recargar"),
-        (r"(baja|bajale|scroll|desliza)( la| esta)? pagina|baja un poco|baja mas", "bajar"),
-        (r"(sube|subele)( la| esta)? pagina|sube un poco( la pagina)?", "subir"),
+        (r"(baja|bajale|scroll|desliza)( un poco| mas)?( la| esta)? pagina|baja un poco|baja mas", "bajar"),
+        (r"(sube|subele)( un poco| mas)?( la| esta)? pagina|sube un poco( la pagina)?", "subir"),
         (r"(ve |anda )?(al )?(inicio|principio) de la pagina", "inicio_pagina"),
         (r"(ve |anda )?(al )?final de la pagina", "final_pagina"),
     ]
@@ -292,7 +306,7 @@ def _pc(t: str) -> Intencion | None:
                      r"administrador de dispositivos|papelera( de reciclaje)?)", t)
     if m:
         return Intencion("abrir_ajuste", {"cual": m.group("c")})
-    m = re.fullmatch(r"(sube|subele|aumenta|baja|bajale|reduce)( el| un poco el)? brillo( un poco)?", t)
+    m = re.fullmatch(r"(sube|subele|aumenta|baja|bajale|reduce)( el| un poco el)? brillo( de la pantalla| de la laptop)?( un poco)?", t)
     if m:
         return Intencion("brillo", {"accion": "subir" if m.group(1).startswith(("sub", "aum")) else "bajar"})
     m = re.fullmatch(r"(pon |ponme )?(el )?brillo (al |a |en )?(?P<n>\d{1,3})( %| por ciento)?", t)
@@ -378,6 +392,23 @@ def _casa(t: str) -> Intencion | None:
     return None
 
 
+_CANTIDAD = re.compile(r"( (un|el|al|a|en|poco|poquito|mas|mucho|bastante|todo|\d+|%|por|ciento|"
+                       r"cero|uno|dos|tres|cinco|diez|quince|veinte|treinta|cuarenta|cincuenta))*")
+
+
+def _solo_cantidad(resto: str | None, nombro_volumen: bool) -> bool:
+    """"súbele un poco" o "sube el volumen de la música" sí; "sube la luz" o "baja la página" no."""
+    if nombro_volumen:
+        return not re.search(r"\b(tele|tv|television|televisor|fire|amazon)\b", resto or "")
+    return bool(_CANTIDAD.fullmatch(resto or ""))
+
+
+def _es_un_nombre(x: str) -> bool:
+    """Lo que viene después de "abre"/"cierra" es el nombre de una app o sitio, no otro pedido:
+    "abre chrome y busca vuelos" o "abre whatsapp y mándale un mensaje" van a la IA."""
+    return len(x.split()) <= 5 and not re.search(r"\b(y|que|para|con|donde|luego|despues)\b", x)
+
+
 def interpretar(texto: str) -> Intencion | None:
     """Convierte lo que dijiste en una intención, o None si debe pensarlo la IA."""
     t = limpiar(texto)
@@ -444,7 +475,7 @@ def interpretar(texto: str) -> Intencion | None:
         return casa
 
     # --- volumen
-    if re.fullmatch(r"(silencia|mutea|mute|quita el (sonido|audio)|silencia (el )?(audio|sonido|todo)|sin sonido)", t):
+    if re.fullmatch(rf"(silencia|mutea|mute|quita el (sonido|audio)|silencia (el )?(audio|sonido|todo)|sin sonido)( {_COMPU})?", t):
         return Intencion("volumen", {"accion": "silenciar"})
     if re.fullmatch(r"((quita|desactiva|saca) el silencio|activa el (sonido|audio)|desmutea|devuelve el sonido)", t):
         return Intencion("volumen", {"accion": "activar"})
@@ -452,11 +483,12 @@ def interpretar(texto: str) -> Intencion | None:
     relativo = bool(m) and bool(re.match(r"(sube|subir|baja|bajar)\b", t)) and not re.search(r"\b(al|a|en)\b", t)
     if m and not relativo and numero(m.group("n")) is not None and re.search(r"\d|\b(cero|diez|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|maximo|medio|mitad)\b", m.group("n")):
         return Intencion("volumen", {"accion": "poner", "nivel": numero(m.group("n"))})
-    m = re.fullmatch(r"(sube|subir|subele|subelo|aumenta|aumentar|alza)( el)?( (volumen|sonido|audio))?(?P<r> .*)?|mas (fuerte|volumen|alto)", t)
-    if m:
+    # Subir o bajar sin decir qué: solo es el volumen si no nombra otra cosa ("sube la luz" va a la IA).
+    m = re.fullmatch(r"(sube|subir|subele|subelo|aumenta|aumentar|alza)( el)?(?P<v> (volumen|sonido|audio))?(?P<r> .*)?|mas (fuerte|volumen|alto)", t)
+    if m and _solo_cantidad(m.group("r"), bool(m.group("v"))):
         return Intencion("volumen", {"accion": "subir", "nivel": _cantidad(m.group("r"), t)})
-    m = re.fullmatch(r"(baja|bajar|bajale|bajalo|disminuye|disminuir|reduce|reducir)( el)?( (volumen|sonido|audio))?(?P<r> .*)?|mas (bajo|despacio)|menos (volumen|ruido)", t)
-    if m and not re.search(r"\b(archivo|descarga|baja de)\b", t):
+    m = re.fullmatch(r"(baja|bajar|bajale|bajalo|disminuye|disminuir|reduce|reducir)( el)?(?P<v> (volumen|sonido|audio))?(?P<r> .*)?|mas (bajo|despacio)|menos (volumen|ruido)", t)
+    if m and _solo_cantidad(m.group("r"), bool(m.group("v"))):
         return Intencion("volumen", {"accion": "bajar", "nivel": _cantidad(m.group("r"), t)})
 
     # --- música y video
@@ -496,12 +528,13 @@ def interpretar(texto: str) -> Intencion | None:
 
     # --- abrir y cerrar
     m = re.fullmatch(r"(cierra|cerrar|cierrame|cierre) (?P<x>.+)", t)
-    if m:
+    if m and _es_un_nombre(m.group("x")) and not re.search(r"\b(pestana|pestanas|todo|todas|ventanas)\b", m.group("x")):
         return Intencion("cerrar_app", {"nombre": m.group("x")})
     m = re.fullmatch(r"(abre|abrir|abreme) (el |mi )?(proyecto|repo|repositorio|codigo de|codigo del proyecto) (?P<x>.+?)( en (vs code|visual studio code|visual))?", t)
     if m:
         return Intencion("abrir_proyecto", {"proyecto": m.group("x")})
     m = re.fullmatch(r"(abre|abrir|abreme|ejecuta|lanza|inicia|iniciame|arranca|entra a|entra en|ve a|anda a|vamos a) (?P<x>.+)", t)
-    if m:
+    if m and _es_un_nombre(m.group("x")) and not re.search(rf"\b({_TIPO}|excel|powerpoint|correo)s? (de|del|que)\b|"
+                                                         rf"\b(archivo|documento|pdf|correo)s?\b", m.group("x")):
         return Intencion("abrir", {"nombre": m.group("x")})
     return None
