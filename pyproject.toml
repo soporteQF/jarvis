@@ -1,0 +1,71 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jarvis"
+version = "0.1.0"
+description = "Jarvis: asistente de voz personal a medida, en español, para Windows"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = { text = "Uso personal" }
+dependencies = [
+    # Motor de conversación por voz (interrumpible, Smart Turn, Silero VAD incluidos)
+    "pipecat-ai[whisper,kokoro,openai]>=1.19,<2",
+    "pyaudio>=0.2.14; platform_system == 'Windows'",  # micrófono y parlantes
+    "onnxruntime>=1.18",
+    "numpy>=1.26",
+    "pyyaml>=6",
+    "pydantic>=2.7",
+    "python-dotenv>=1",
+    "loguru>=0.7",
+    "rich>=13",
+    "rapidfuzz>=3",
+    "httpx>=0.27",
+    "edge-tts>=7",
+    "miniaudio>=1.59",
+    "ddgs>=9",
+    "tzdata>=2024.1; platform_system == 'Windows'",
+    "pycaw>=20240316; platform_system == 'Windows'",
+    "comtypes>=1.4; platform_system == 'Windows'",
+    "uiautomation>=2.0.20; platform_system == 'Windows'",  # manos: leer y tocar ventanas
+    # Ojos: leer el texto de la pantalla con el OCR que trae Windows
+    "winrt-runtime>=2; platform_system == 'Windows'",
+    "winrt-Windows.Media.Ocr; platform_system == 'Windows'",
+    "winrt-Windows.Graphics.Imaging; platform_system == 'Windows'",
+    "winrt-Windows.Storage.Streams; platform_system == 'Windows'",
+    "winrt-Windows.Foundation; platform_system == 'Windows'",
+    "winrt-Windows.Foundation.Collections; platform_system == 'Windows'",
+    "winrt-Windows.Globalization; platform_system == 'Windows'",
+    "psutil>=5.9",
+    "trafilatura>=1.12",  # leer el texto principal de una página, sin menús ni publicidad  # estado de la PC: batería, memoria, disco
+    # La ventana: servidor local + interfaz web en el Edge que ya trae Windows
+    "aiohttp>=3.9",
+    "pillow>=10",
+    "pywebview>=5.3; platform_system == 'Windows'",
+    "pystray>=0.19.5; platform_system == 'Windows'",
+    # La casa: tele Google TV (el resto, focos WiZ y descubrimiento, va sin librerías extra)
+    "androidtvremote2>=0.3",
+    "adb-shell[async]>=0.4.4",  # Fire TV por ADB en tu wifi
+]
+
+[project.optional-dependencies]
+groq = ["pipecat-ai[groq]>=1.19,<2"]
+gemini = []
+anthropic = ["pipecat-ai[anthropic]>=1.19,<2"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "soundfile>=0.12", "lameenc>=1.7"]
+
+[project.scripts]
+jarvis = "jarvis.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jarvis"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+    "modelos: necesita los modelos descargados (python -m jarvis descargar)",
+    "red: necesita internet",
+]

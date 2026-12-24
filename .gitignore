@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+# tus ajustes y llaves (no se suben)
+config/jarvis.yaml
+config/perfil.md
+.env
+# modelos descargados
+modelos/
+registros/
+datos/

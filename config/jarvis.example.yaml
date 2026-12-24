@@ -1,0 +1,96 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Configuración de Jarvis
+#  Copia este archivo como config/jarvis.yaml y cámbialo a tu gusto.
+#  (instalar.ps1 lo copia solo). Todo lo que borres vuelve a su valor por defecto.
+# ─────────────────────────────────────────────────────────────────────────────
+
+nombre: Jarvis
+
+usuario:
+  nombre: ""                 # tu nombre
+  tratamiento: ""            # cómo te llama: tu nombre, "señor", "jefe"... (vacío = sin nombre)
+  ciudad: Lima
+  pais: Perú
+  zona_horaria: America/Lima
+
+activacion:
+  umbral: 0.45               # súbelo (0.6-0.7) si se despierta solo; bájalo (0.35) si no te oye
+  por_transcripcion: true    # también despierta con "Jarvis" dicho en español ("Oye Jarvis, abre Spotify")
+  modelo_transcripcion: base # Whisper chico, en tu PC, solo mientras Jarvis duerme
+  segundos_conversacion: 8   # tras responder, sigue escuchando sin repetir "Hey Jarvis"
+  sonidos: true              # pitido al despertar y al dormir
+  interrupcion: palabra      # palabra: lo cortas diciendo "Hey Jarvis" (con parlantes)
+                             # voz: lo cortas con solo hablar (con audífonos)
+
+audio:
+  microfono: null            # null = el predeterminado de Windows. Lista: jarvis microfonos
+  parlante: null
+
+oido:                        # voz a texto
+  motor: auto                # auto: Groq si tienes GROQ_API_KEY (más rápido y preciso), si no Whisper en tu PC
+                             # whisper: siempre en tu PC | groq: siempre en la nube
+  modelo: small              # tiny | base | small | medium | large-v3-turbo  (small = buen equilibrio)
+  idioma: es
+  modelo_nube: whisper-large-v3  # en Groq: whisper-large-v3 (más exacto) | whisper-large-v3-turbo (más rápido)
+  pistas: "Jarvis, Spotify, Visual Studio Code, Chrome, WhatsApp, YouTube, Netflix, GitHub"   # pon aquí tus apps y proyectos
+
+voz:                         # texto a voz
+  motor: edge                # edge: voz peruana natural, gratis, con internet | kokoro: 100% local
+  edge_voz: es-PE-AlexNeural # o es-PE-CamilaNeural (mujer), es-MX-JorgeNeural, es-ES-AlvaroNeural
+  edge_velocidad: "+8%"
+  kokoro_voz: em_alex        # em_alex, em_santa (hombre) | ef_dora (mujer)
+  kokoro_velocidad: 1.05
+  respaldo: kokoro           # si la voz de Edge falla (sin internet), usa Kokoro
+
+cerebro:
+  # ollama     → gratis y local (instala Ollama y: ollama pull gemma4:e2b)
+  # groq       → gratis en la nube, muy rápido   (GROQ_API_KEY en .env) modelo: openai/gpt-oss-120b (o openai/gpt-oss-20b)
+  # gemini     → gratis en la nube               (GEMINI_API_KEY en .env) modelo: gemini-3.5-flash-lite
+  # anthropic  → Claude, de pago, el más capaz   (ANTHROPIC_API_KEY en .env)
+  # openai / openrouter también funcionan.
+  motor: ollama
+  modelo: gemma4:e2b         # en tu laptop: gemma4:e2b (rápido) o gemma4:e4b (más listo, más lento)
+  temperatura: 0.6
+  max_tokens: 400
+  herramientas: true         # deja que la IA abra apps, busque en internet, etc.
+  historial: 16
+
+# Manejar cualquier app: ver la ventana activa, hacer clic, escribir, atajos de teclado.
+manos: true
+
+codigo:
+  # Dónde buscar tus proyectos (carpetas con .git), hasta 2 niveles adentro.
+  carpetas: ["~/Documents/GitHub", "~/source/repos", "~/Documents", "~/Desktop", "~/Downloads", "~/proyectos", "~"]
+  comando_claude: claude     # Claude Code; usa tu plan y siempre pide tu "sí"
+
+habilidades:
+  confirmar_riesgosas: true  # pide "sí" antes de apagar o reiniciar
+  mercado_zona: America/New_York
+  mercado_apertura: "09:30"
+  mercado_cierre: "16:00"
+  # Lo que dices → app. Puede ser un .exe, un protocolo (spotify:, ms-settings:)
+  # o el nombre de la app en el menú Inicio. Agrega las tuyas:
+  apps:
+    calculadora: calc.exe
+    bloc de notas: notepad.exe
+    explorador: explorer.exe
+    archivos: explorer.exe
+    configuracion: "ms-settings:"
+    administrador de tareas: taskmgr.exe
+    terminal: wt.exe
+    vs code: Visual Studio Code
+    codigo: Visual Studio Code
+    navegador: chrome
+    whatsapp: WhatsApp
+    spotify: Spotify
+    trading view: TradingView
+  sitios:
+    youtube: https://www.youtube.com
+    gmail: https://mail.google.com
+    github: https://github.com
+    vercel: https://vercel.com/dashboard
+    supabase: https://supabase.com/dashboard
+    tradingview: https://www.tradingview.com/chart/
+    claude: https://claude.ai
+    calendario: https://calendar.google.com
+    drive: https://drive.google.com

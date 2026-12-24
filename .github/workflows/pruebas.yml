@@ -1,0 +1,89 @@
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows (como tu laptop)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      JARVIS_PRUEBAS_RED: "1"
+      JARVIS_CONFIG: tests/ci.yaml
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar Jarvis
+        run: python -m pip install -e ".[dev]"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            modelos
+            ~/.cache/huggingface
+          key: modelos-${{ runner.os }}-v1
+      - name: Descargar modelos
+        run: python -m jarvis descargar
+      - name: Pruebas
+        run: python -m pytest -v -rs
+      - name: Ventana de verdad (icono junto al reloj, interfaz y capturas)
+        timeout-minutes: 5
+        run: python tests/demo/ventana.py capturas
+      - name: Guardar capturas de la ventana
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-ventana
+          path: capturas
+          if-no-files-found: ignore
+      - name: Instalador real (doble clic en instalar.bat, sin preguntas)
+        shell: cmd
+        env:
+          JARVIS_NO_PREGUNTAR: "1"
+          JARVIS_CONFIG: ""
+        run: |
+          call instalar.bat < NUL
+          if not exist .venv\Scripts\python.exe exit /b 1
+          .venv\Scripts\python.exe -m jarvis --help
+          if not exist config\jarvis.yaml exit /b 1
+      - name: Revisión (sin micrófono ni Ollama en el servidor, solo informativa)
+        if: always()
+        continue-on-error: true
+        run: python -m jarvis doctor
+
+  linux:
+    name: Linux (lógica y tubería)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JARVIS_PRUEBAS_RED: "1"
+      JARVIS_CONFIG: tests/ci.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar Jarvis
+        run: python -m pip install -e ".[dev]"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            modelos
+            ~/.cache/huggingface
+          key: modelos-${{ runner.os }}-v1
+      - name: Descargar modelos
+        run: python -m jarvis descargar
+      - name: Pruebas
+        run: python -m pytest -v -rs

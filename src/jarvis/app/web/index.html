@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; img-src 'self' data:; style-src 'self'; script-src 'self'">
+  <title>Jarvis</title>
+  <link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+  <div class="fondo" aria-hidden="true"><div class="luz luz-a"></div><div class="luz luz-b"></div><div class="luz luz-c"></div><div class="rejilla"></div><div class="estela" id="estela"></div></div>
+
+  <div class="app">
+    <header class="barra">
+      <div class="marca pywebview-drag-region">
+        <span class="marca-punto" id="marcaPunto"></span>
+        <span class="marca-nombre" id="marcaNombre">JARVIS</span>
+      </div>
+      <div class="pastillas" id="pastillas">
+        <span class="pastilla" id="pCerebro" title="Cerebro"><i class="ico ico-cerebro"></i><b>Cerebro</b><span>…</span></span>
+        <span class="pastilla" id="pOido" title="Oído"><i class="ico ico-oido"></i><b>Oído</b><span>…</span></span>
+        <span class="pastilla" id="pVoz" title="Voz"><i class="ico ico-voz"></i><b>Voz</b><span>…</span></span>
+      </div>
+      <div class="arrastre pywebview-drag-region" aria-hidden="true"></div>
+      <div class="cinta" id="cinta" hidden>
+        <span class="cinta-item" id="cintaMNQ"><b>MNQ</b><span>—</span><i></i></span>
+        <span class="cinta-item" id="cintaMES"><b>MES</b><span>—</span><i></i></span>
+        <span class="cinta-item cinta-reloj" id="cintaNY"><b>NY</b><span>—</span></span>
+      </div>
+      <div class="acciones">
+        <button class="boton-icono" id="bTema" title="Cambiar tema">
+          <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
+        </button>
+        <button class="boton-icono" id="bMic" title="Apagar el micrófono" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path class="mic-on" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6"/><path class="mic-off" d="M4 4l16 16M9 9v3a3 3 0 0 0 5.1 2.1M15 10V6a3 3 0 0 0-5.7-1.3M17 12a5 5 0 0 1-.6 2.4M7 12a5 5 0 0 0 8 4M12 17v4m-3 0h6"/></svg>
+        </button>
+        <button class="boton-icono" id="bCasa" title="Casa">
+          <svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        </button>
+        <button class="boton-icono con-cuenta" id="bMemoria" title="Memoria">
+          <svg viewBox="0 0 24 24"><path d="M9.5 3.5a3 3 0 0 0-3 3v.2a3 3 0 0 0-2 5.3 3 3 0 0 0 1.7 4.7A3 3 0 0 0 9.5 20.5h0a2.5 2.5 0 0 0 2.5-2.5V6a2.5 2.5 0 0 0-2.5-2.5Z"/><path d="M14.5 3.5a3 3 0 0 1 3 3v.2a3 3 0 0 1 2 5.3 3 3 0 0 1-1.7 4.7 3 3 0 0 1-3.3 3.8h0A2.5 2.5 0 0 1 12 18V6a2.5 2.5 0 0 1 2.5-2.5Z"/></svg>
+          <span class="cuenta" id="cuentaMemoria" hidden>0</span>
+        </button>
+        <button class="boton-icono" id="bAjustes" title="Ajustes">
+          <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        </button>
+      </div>
+      <div class="ventana-botones" id="ventanaBotones" hidden>
+        <button class="boton-ventana" id="bMini" title="Modo mini"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><rect x="12" y="12" width="6" height="5" rx="1" class="lleno"/></svg></button>
+        <button class="boton-ventana" id="bMinimizar" title="Minimizar"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+        <button class="boton-ventana" id="bMaximizar" title="Maximizar"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+        <button class="boton-ventana cerrar" id="bCerrarVentana" title="Cerrar (sigo en la bandeja)"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+      </div>
+    </header>
+
+    <main class="principal">
+      <section class="escenario">
+        <div class="orbe-caja" id="orbeCaja">
+          <div class="nucleo" aria-hidden="true"></div>
+          <canvas id="orbe" aria-label="Estado de Jarvis"></canvas>
+          <button class="boton-ventana salir-mini" id="bSalirMini" title="Volver a la ventana completa" hidden><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+        </div>
+        <div class="subtitulos" id="subtitulo" aria-live="polite"><span class="quien" id="subQuien"></span><span id="subTexto"></span></div>
+        <div class="estado">
+          <h1 id="estadoTitulo">Iniciando</h1>
+          <p id="estadoAyuda">Preparando a Jarvis…</p>
+        </div>
+        <div class="controles">
+          <button class="chip-boton" id="bHablar"><span class="chip-punto"></span>Hablar</button>
+          <button class="chip-boton" id="bCallar">Callar</button>
+          <button class="chip-boton" id="bDormir">Dormir</button>
+        </div>
+        <div class="tiempo" id="tiempo" hidden>
+          <div class="tiempo-cifra"><span id="tiempoTotal">0.0</span><small>s</small></div>
+          <div class="tiempo-detalle">
+            <div class="tiempo-barra" id="tiempoBarra"></div>
+            <div class="tiempo-leyenda" id="tiempoLeyenda"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="charla">
+        <div class="charla-cabeza">
+          <h2>Conversación</h2>
+          <button class="boton-texto" id="bLimpiar">Limpiar</button>
+        </div>
+        <div class="mensajes" id="mensajes">
+          <div class="vacio" id="vacio">
+            <p>Di <strong>“Jarvis”</strong> o escríbele algo.</p>
+            <div class="sugerencias">
+              <button data-texto="¿Cuánto falta para la apertura de Nueva York?">Apertura de Nueva York</button>
+              <button data-texto="Abre Spotify">Abre Spotify</button>
+              <button data-texto="¿Qué clima hace hoy?">Clima de hoy</button>
+              <button data-texto="Busca en YouTube música para concentrarme">Música para concentrarme</button>
+            </div>
+          </div>
+        </div>
+        <form class="redactar" id="redactar" autocomplete="off">
+          <input id="entrada" type="text" placeholder="Escríbele a Jarvis…" maxlength="2000" aria-label="Mensaje para Jarvis">
+          <button type="submit" class="enviar" id="bEnviar" title="Enviar" aria-label="Enviar">
+            <svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div class="velo" id="velo" hidden></div>
+  <aside class="cajon" id="cajon" aria-hidden="true" aria-label="Ajustes">
+    <div class="cajon-cabeza">
+      <h2>Ajustes</h2>
+      <button class="boton-icono" id="bCerrarAjustes" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="cajon-cuerpo" id="ajustesCuerpo"><p class="cargando">Cargando…</p></div>
+    <div class="cajon-pie">
+      <span class="pie-nota" id="pieNota">Los cambios se aplican al reiniciar a Jarvis (unos segundos).</span>
+      <button class="boton-principal" id="bGuardar">Guardar y reiniciar</button>
+    </div>
+  </aside>
+
+  <aside class="cajon cajon-memoria" id="cajonMemoria" aria-hidden="true" aria-label="Memoria">
+    <div class="cajon-cabeza">
+      <div>
+        <h2>Memoria</h2>
+        <p class="subtitulo">Lo que Jarvis sabe de ti. Se guarda solo en tu laptop.</p>
+      </div>
+      <button class="boton-icono" id="bCerrarMemoria" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="pestanas" role="tablist">
+      <button class="pestana activa" data-pestana="recuerdos" role="tab">Recuerdos</button>
+      <button class="pestana" data-pestana="historial" role="tab">Historial</button>
+    </div>
+    <div class="cajon-cuerpo" id="memoriaCuerpo">
+      <section data-panel="recuerdos">
+        <form class="nuevo-recuerdo" id="nuevoRecuerdo" autocomplete="off">
+          <input id="nuevoTexto" type="text" maxlength="400" placeholder="Enséñale algo: “Mi hija se llama Ana”">
+          <select id="nuevoTipo" aria-label="Tipo"></select>
+          <button class="boton-principal" type="submit">Guardar</button>
+        </form>
+        <input class="buscador" id="buscarRecuerdo" type="search" placeholder="Buscar en lo que recuerda…">
+        <div id="listaRecuerdos"></div>
+      </section>
+      <section data-panel="historial" hidden>
+        <div id="listaHistorial"></div>
+      </section>
+    </div>
+    <div class="cajon-pie">
+      <span class="pie-nota" id="pieMemoria">También puedes decirle “recuerda que…” u “olvida eso”.</span>
+      <button class="boton-peligro" id="bBorrarMemoria">Olvidar todo</button>
+    </div>
+  </aside>
+
+  <aside class="cajon cajon-casa" id="cajonCasa" aria-hidden="true" aria-label="Casa">
+    <div class="cajon-cabeza">
+      <div>
+        <h2>Casa</h2>
+        <p class="subtitulo" id="casaSub">Tus focos y tu tele, en tu wifi.</p>
+      </div>
+      <button class="boton-icono" id="bCerrarCasa" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="cajon-cuerpo" id="casaCuerpo"><p class="cargando">Buscando…</p></div>
+    <div class="cajon-pie">
+      <span class="pie-nota">Di “prende la luz de la sala” o “pon Netflix en la tele”.</span>
+      <button class="boton-secundario" id="bBuscarCasa">Buscar equipos</button>
+    </div>
+  </aside>
+
+  <div class="avisos" id="avisos" aria-live="polite"></div>
+  <div class="alarma" id="alarma" role="alertdialog" aria-labelledby="alarmaTexto" hidden>
+    <div class="alarma-icono" aria-hidden="true">⏰</div>
+    <p id="alarmaTexto">Alarma</p>
+    <div class="alarma-botones">
+      <button id="alarmaPosponer">Posponer 10 min</button>
+      <button id="alarmaApagar" class="boton-principal">Apagar</button>
+    </div>
+  </div>
+  <div class="desconectado" id="desconectado" hidden><span class="giro"></span>Reconectando con Jarvis…</div>
+
+  <script src="/web/orbe.js"></script>
+  <script src="/web/orbe3d.js"></script>
+  <script src="/web/tarjetas.js"></script>
+  <script src="/web/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Configuración para las pruebas en GitHub Actions (el mismo oído que usarás en tu laptop).
+oido:
+  modelo: small
+voz:
+  motor: kokoro
