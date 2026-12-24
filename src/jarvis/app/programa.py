@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from pathlib import Path
 
@@ -592,25 +593,41 @@ def correr_programa(ruta_config: str | None = None, oculto: bool = False, correr
             ventana["w"] = w
 
             def al_mostrar():
-                if v.sin_marco:  # sin marco, Windows deja la ventana del tamaño de lo que era el interior
-                    try:
-                        w.resize(*tam)
-                    except Exception:  # noqa: BLE001
-                        pass
-                if not (v.sin_marco and v.vidrio):
+                """Tamaño completo sin marco y vidrio esmerilado. Todo se manda al hilo de la ventana sin
+                esperarlo (BeginInvoke): esperar desde aquí podía trabar el arranque."""
+                if not v.sin_marco or sys.platform != "win32":
                     return
                 try:
+                    import ctypes
+
                     from System import Action  # noqa: PLC0415 (pythonnet, ya cargado por pywebview)
                     from System.Drawing import Color  # noqa: PLC0415
 
-                    hecho = {"ok": False}
+                    hecho = {"vidrio": None}
 
-                    def en_la_ventana():  # WinForms solo acepta cambios desde su propio hilo
-                        w.native.BackColor = Color.Black  # negro = donde Windows pinta el vidrio
-                        hecho["ok"] = vidrio_windows(int(w.native.Handle.ToInt64()), oscuro=v.tema != "dia")
+                    def en_la_ventana():
+                        try:
+                            hwnd = int(w.native.Handle.ToInt64())
+                            user32 = ctypes.windll.user32
+                            escala = (user32.GetDpiForWindow(hwnd) / 96) if hasattr(user32, "GetDpiForWindow") else 1
+                            # sin marco, Windows deja la ventana del tamaño de lo que era el interior
+                            user32.SetWindowPos(hwnd, None, 0, 0, int(tam[0] * (escala or 1)), int(tam[1] * (escala or 1)),
+                                                0x0002 | 0x0004 | 0x0010)  # sin mover, sin cambiar orden, sin activar
+                            if v.vidrio:
+                                w.native.BackColor = Color.Black  # negro = donde Windows pinta el vidrio
+                                hecho["vidrio"] = vidrio_windows(hwnd, oscuro=v.tema != "dia")
+                            else:
+                                hecho["vidrio"] = False
+                        except Exception as e:  # noqa: BLE001
+                            logger.info(f"Sin vidrio esmerilado: {e}")
+                            hecho["vidrio"] = False
 
-                    w.native.Invoke(Action(en_la_ventana))
-                    if hecho["ok"]:
+                    w.native.BeginInvoke(Action(en_la_ventana))
+                    for _ in range(30):
+                        if hecho["vidrio"] is not None:
+                            break
+                        time.sleep(0.1)
+                    if hecho["vidrio"]:
                         w.evaluate_js("document.body.classList.add('vidrio')")
                 except Exception as e:  # noqa: BLE001
                     logger.info(f"Sin vidrio esmerilado: {e}")
