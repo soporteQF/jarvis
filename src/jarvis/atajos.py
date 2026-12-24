@@ -78,16 +78,33 @@ SIN_CEREBRO = (
 )
 
 
+MAX_RESULTADO_VIEJO = 400  # caracteres que se guardan de un resultado de herramienta de turnos anteriores
+
+
 def recortar_historial(contexto, maximo: int) -> None:
-    """Deja solo los últimos mensajes, empezando siempre en uno tuyo."""
+    """Deja solo los últimos mensajes, empezando siempre en uno tuyo, y achica los resultados largos de
+    herramientas de turnos anteriores (una página leída son miles de tokens que se reenviaban en cada
+    pedido y agotaban el límite por minuto del plan gratis)."""
     mensajes = contexto.get_messages()
-    if maximo <= 0 or len(mensajes) <= maximo:
-        return
-    recorte = mensajes[-maximo:]
-    while recorte and not (isinstance(recorte[0], dict) and recorte[0].get("role") == "user"):
-        recorte = recorte[1:]
-    if recorte:
-        contexto.set_messages(recorte)
+    cambiado = False
+    if maximo > 0 and len(mensajes) > maximo:
+        recorte = mensajes[-maximo:]
+        while recorte and not (isinstance(recorte[0], dict) and recorte[0].get("role") == "user"):
+            recorte = recorte[1:]
+        if recorte:
+            mensajes, cambiado = recorte, True
+    ultimo_tuyo = max((i for i, m in enumerate(mensajes) if isinstance(m, dict) and m.get("role") == "user"),
+                      default=-1)
+    nuevos = []
+    for i, m in enumerate(mensajes):
+        contenido = m.get("content") if isinstance(m, dict) else None
+        if (i < ultimo_tuyo and m.get("role") == "tool" and isinstance(contenido, str)
+                and len(contenido) > MAX_RESULTADO_VIEJO):
+            m = {**m, "content": contenido[:MAX_RESULTADO_VIEJO] + "… (recortado)"}
+            cambiado = True
+        nuevos.append(m)
+    if cambiado:
+        contexto.set_messages(nuevos)
 
 
 class ProcesadorAtajos(FrameProcessor):
@@ -270,6 +287,7 @@ class ProcesadorAtajos(FrameProcessor):
             return False
 
         resultado = await self._registro.ejecutar(intencion.habilidad, **intencion.argumentos)
+        resultado.habilidad = intencion.habilidad
         if resultado.confirmar is not None:
             self._registro.pendiente = resultado.confirmar
         await self._responder(texto, resultado, inicio, contexto)

@@ -69,9 +69,10 @@ def _voz(frase: str) -> np.ndarray:
         if i:
             partes.append(np.zeros(8000, np.int16))  # 0,5 s de duda
         voz = voz_de_prueba(trozo.strip())
-        # recorta el silencio que deja el sintetizador al final, para que la pausa sea la que decimos
+        # recorta el silencio que deja el sintetizador al inicio y al final (Edge deja más que Kokoro),
+        # para que la pausa entre trozos sea exactamente la que decimos
         activo = np.nonzero(np.abs(voz) > 300)[0]
-        partes.append(voz[: activo[-1] + 1] if len(activo) else voz)
+        partes.append(voz[activo[0]: activo[-1] + 1] if len(activo) else voz)
     return np.concatenate(partes)
 
 

@@ -647,6 +647,21 @@
     filaReg.append(crear("span", "titulo", "Registro de lo que pasa por dentro"), botonReg);
     reg.appendChild(filaReg);
     ts.appendChild(reg);
+    // Diagnóstico de los últimos turnos (qué oyó, qué hizo, errores, tiempos), para pegarlo donde quieras.
+    const diag = crear("div", "campo");
+    const filaDiag = crear("div", "campo-fila");
+    const botonDiag = crear("button", "boton-secundario", "Copiar");
+    const notaDiag = crear("div", "ayuda", "Junta qué oyó, qué hizo, los errores y los tiempos de tus últimos pedidos. No incluye tus llaves ni se envía solo.");
+    botonDiag.addEventListener("click", async () => {
+      try {
+        const r = await api("/api/diagnostico");
+        try { await navigator.clipboard.writeText(r.texto); notaDiag.textContent = "Copiado. Pégalo en el chat donde me lo quieras mostrar."; }
+        catch { const area = crear("textarea", "diagnostico"); area.value = r.texto; area.rows = 8; diag.appendChild(area); area.select(); notaDiag.textContent = "Selecciona y copia el texto de abajo."; }
+      } catch (err) { notaDiag.textContent = err.message; }
+    });
+    filaDiag.append(crear("span", "titulo", "Diagnóstico de tus últimos pedidos"), botonDiag);
+    diag.append(filaDiag, notaDiag);
+    ts.appendChild(diag);
     s.appendChild(ts);
     cuerpo.appendChild(s);
   }

@@ -91,3 +91,11 @@ jobs:
         run: python -m jarvis descargar
       - name: Pruebas
         run: python -m pytest -v -rs
+      - name: Medir turnos y comprensión (informativo)
+        if: always()
+        env:
+          JARVIS_PRUEBAS_RED: "1"
+          PYTHONPATH: src:tests
+        run: |
+          python -m evaluacion.medir
+          python -m evaluacion.turnos

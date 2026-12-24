@@ -26,6 +26,7 @@ class Resultado:
     confirmar: Callable[[], Awaitable["Resultado"]] | None = None
     # Acción para el propio Jarvis: "dormir", "callar"...
     control: str | None = None
+    habilidad: str = ""  # quién lo resolvió (para el diagnóstico)
 
     def para_ia(self) -> dict[str, Any]:
         # La tarjeta es para la ventana; la IA no la necesita.
@@ -125,7 +126,12 @@ class Registro:
         from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 
         esquemas = []
-        for h in self._habilidades.values():
+        # Siempre en el mismo orden y con las de siempre primero: así el comienzo del pedido es idéntico de
+        # un turno a otro y la nube lo reutiliza de su caché (lo cacheado no cuenta para el límite gratis).
+        from .seleccion import NUCLEO
+
+        habilidades = sorted(self._habilidades.values(), key=lambda h: self.grupos.get(h.nombre, "general") not in NUCLEO)
+        for h in habilidades:
             if not h.para_ia or (nombres is not None and h.nombre not in nombres):
                 continue
             esquemas.append(

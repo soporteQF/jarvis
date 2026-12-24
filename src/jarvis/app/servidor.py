@@ -154,6 +154,11 @@ def crear_app(bus: Bus, config_actual: Callable[[], Config], acciones: Acciones,
 
     cache_mercado: dict[str, Any] = {"t": 0.0, "datos": {}}
 
+    async def api_diagnostico(_) -> web.Response:
+        from ..diagnostico import abrir as abrir_diagnostico
+
+        return web.json_response({"texto": abrir_diagnostico().texto()})
+
     async def api_mercado(_):
         """MNQ y MES para la cinta del tema trading (se guarda un minuto)."""
         import time as _t
@@ -365,6 +370,7 @@ def crear_app(bus: Bus, config_actual: Callable[[], Config], acciones: Acciones,
     app.router.add_get("/api/microfonos", api_microfonos)
     app.router.add_get("/api/navegadores", api_navegadores)
     app.router.add_get("/api/mercado", api_mercado)
+    app.router.add_get("/api/diagnostico", api_diagnostico)
     app.router.add_post("/api/{accion}", api_simple)
     app.router.add_get("/ws", ws)
     return app

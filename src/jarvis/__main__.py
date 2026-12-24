@@ -60,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--voz", action="store_true", help="Jarvis responde hablando")
     sub.add_parser("descargar", help="baja los modelos locales")
     sub.add_parser("doctor", help="revisa que todo esté bien")
+    sub.add_parser("diagnostico", help="muestra qué pasó en tus últimos pedidos (para copiarlo)")
     sub.add_parser("microfonos", help="lista micrófonos y parlantes")
     d = sub.add_parser("decir", help="prueba la voz")
     d.add_argument("texto", nargs="+")
@@ -93,6 +94,10 @@ def main(argv: list[str] | None = None) -> int:
 
             descargar_todo(config, consola.info)
             consola.c.print("[bold green]Modelos listos.[/]")
+        elif comando == "diagnostico":
+            from .diagnostico import abrir as abrir_diagnostico
+
+            print(abrir_diagnostico().texto())
         elif comando == "doctor":
             from .doctor import revisar
 

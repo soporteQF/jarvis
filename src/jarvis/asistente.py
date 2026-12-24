@@ -251,12 +251,33 @@ async def correr_voz(config: Config, consola: Consola, controles: Controles | No
     )
     if llm is not None:
         avisar_espera(llm, voz)
+    from .diagnostico import ObservadorDiagnostico
+    from .diagnostico import abrir as abrir_diagnostico
+
+    diagnostico = abrir_diagnostico()
+    if llm is not None and hasattr(llm, "al_cupo"):
+        llm.al_cupo = diagnostico.nuevo_cupo
+    mostrar_tiempos = consola.tiempos
+
+    def tiempos(etapas):
+        diagnostico.tiempos(etapas)
+        mostrar_tiempos(etapas)
+
+    al_resolver = atajos._al_resolver
+
+    def atajo(texto, resultado, ms):
+        diagnostico.atajo(getattr(resultado, "habilidad", "") or "directo", bool(resultado.ok))
+        if al_resolver:
+            al_resolver(texto, resultado, ms)
+
+    atajos._al_resolver = atajo
     worker = PipelineWorker(
         pipeline,
         idle_timeout_secs=None,  # Jarvis queda prendido hasta que lo cierres
         params=PipelineParams(audio_in_sample_rate=16000, enable_metrics=True),
         observers=[
-            ObservadorTiempos(consola.tiempos),
+            ObservadorTiempos(tiempos),
+            ObservadorDiagnostico(diagnostico, oido),
             *([ObservadorNiveles(consola.niveles)] if hasattr(consola, "niveles") else []),
         ],
     )
