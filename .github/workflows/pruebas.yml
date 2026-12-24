@@ -83,6 +83,10 @@ jobs:
             modelos
             ~/.cache/huggingface
           key: modelos-${{ runner.os }}-v1
+      - name: Nombres sin definir (errores que solo saldrían al abrir Jarvis)
+        run: |
+          python -m pip install ruff
+          python -m ruff check --select F821,F822,F823 --target-version py312 src
       - name: Descargar modelos
         run: python -m jarvis descargar
       - name: Pruebas

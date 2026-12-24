@@ -208,7 +208,7 @@ class Plataforma(ABC):
         "videos": ["Videos", "Vídeos"],
     }
 
-    def carpeta_conocida(self, nombre: str) -> "Path | None":
+    def carpeta_conocida(self, nombre: str) -> "Path | None":  # noqa: F821
         """Descargas, Documentos, Escritorio… (también si OneDrive las movió)."""
         from pathlib import Path
 

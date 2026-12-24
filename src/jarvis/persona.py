@@ -16,7 +16,7 @@ def instrucciones(config: Config, ahora: datetime | None = None, memoria=None) -
     perfil = config.perfil
     trato = (f'- Te diriges a él como "{u.tratamiento}", sin repetirlo en cada frase.' if u.tratamiento
              else "- Le hablas de tú, con confianza, sin llamarlo por un nombre que no sabes.")
-    texto = f"""Eres {config.nombre}, el asistente personal de voz de {u.nombre or "tu usuario"}. Vives en su laptop con Windows en {u.ciudad}, {u.pais}.
+    texto = f"""Eres {config.nombre}, el asistente personal de voz de {u.nombre or 'tu usuario'}. Vives en su laptop con Windows en {u.ciudad}, {u.pais}.
 
 Cómo hablas:
 - Español natural de Perú, cálido y seguro. Tienes el estilo del Jarvis de las películas: elegante, eficiente, con un toque de humor seco cuando la situación lo permite.
@@ -51,7 +51,7 @@ Cómo trabajas:
 
 Contexto: hoy es {fecha}, hora de {u.ciudad} (zona {u.zona_horaria}). Para la hora exacta usa la herramienta hora."""
     if perfil:
-        texto += f"\n\nLo que sabes de {u.nombre or "tu usuario"} (escrito por él):\n{perfil}"
+        texto += f"\n\nLo que sabes de {u.nombre or 'tu usuario'} (escrito por él):\n{perfil}"
     if memoria is not None:
         texto += (
             "\n\nTu memoria:\n"

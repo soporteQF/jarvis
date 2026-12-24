@@ -146,7 +146,7 @@ def crear_llm(config: Config, instrucciones: str, motor: str | None = None, mode
         respaldos=respaldos,
         api_key=llave_api,
         base_url=c.url or URLS.get(motor),
-        settings=OpenAILLMService.Settings(
+        settings=CerebroResiliente.Settings(
             model=c.modelo, system_instruction=instrucciones,
             temperature=c.temperatura, max_tokens=c.max_tokens, extra=extra,
         ),
