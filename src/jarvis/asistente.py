@@ -224,6 +224,7 @@ async def correr_voz(config: Config, consola: Consola, controles: Controles | No
         despertador=despertador,
         al_casi=consola.casi,
         al_pedido=consola.tu,
+        mejorar_pedido=getattr(oido, "transcribir_pcm", None),
     )
     from .voz.turnos import estrategias_de_turno
 

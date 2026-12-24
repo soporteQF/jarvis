@@ -72,6 +72,8 @@ class DespertadorPorVoz:
         self._silencio_fin = int(silencio_fin * TASA / TROZO)
         self._hilo = ThreadPoolExecutor(max_workers=1, thread_name_prefix="despertador")
         self._en_curso: Future | None = None
+        self._audio_en_curso = b""
+        self.ultimo_audio = b""  # el audio de la última frase con "Jarvis" (para transcribirla mejor)
         self.reiniciar()
 
     def reiniciar(self) -> None:
@@ -125,6 +127,7 @@ class DespertadorPorVoz:
             self._voz_seguida = 0
             if self._con_voz * TROZO >= self._min and (self._en_curso is None or self._en_curso.done()):
                 self._en_curso = self._hilo.submit(self._transcribir, audio)
+                self._audio_en_curso = audio
 
     def tomar(self) -> tuple[bool, str] | None:
         """Si terminó una transcripción, devuelve (dijo Jarvis, pedido). Si no, None."""
@@ -138,6 +141,7 @@ class DespertadorPorVoz:
             logger.debug(f"El despertador no pudo transcribir: {e}")
             return None
         encontrado, resto = buscar_palabra(texto or "", self._nombre)
+        self.ultimo_audio = self._audio_en_curso if encontrado else b""
         if texto:
             logger.debug(f"Dormido, oí: {texto!r} -> {'¡Jarvis!' if encontrado else 'nada'}")
         return (encontrado, resto) if encontrado else None

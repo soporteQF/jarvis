@@ -66,6 +66,7 @@ class CompuertaActivacion(FrameProcessor):
         despertador=None,
         al_casi: Callable[[float], None] | None = None,
         al_pedido: Callable[[str], None] | None = None,
+        mejorar_pedido=None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -80,6 +81,9 @@ class CompuertaActivacion(FrameProcessor):
         self._despertador = despertador
         self._al_casi = al_casi
         self._al_pedido = al_pedido
+        # "Jarvis, abre Spotify" de corrido: el detector local entiende "Jarvis" pero transcribe el pedido con un
+        # Whisper chico; si hay oído bueno (Groq), el pedido se vuelve a transcribir con él.
+        self._mejorar_pedido = mejorar_pedido
         self._ultimo_casi = 0.0
 
         self._despierto = despierto_al_iniciar
@@ -231,6 +235,26 @@ class CompuertaActivacion(FrameProcessor):
             InputAudioRawFrame(audio=bytes(TASA * 2), sample_rate=TASA, num_channels=1), FrameDirection.DOWNSTREAM
         )
 
+    async def _mejor_pedido(self, pedido: str) -> str:
+        audio = getattr(self._despertador, "ultimo_audio", b"")
+        if self._mejorar_pedido is None or not audio:
+            return pedido
+        try:
+            import asyncio
+
+            texto = await asyncio.wait_for(self._mejorar_pedido(audio), timeout=4.0)
+        except Exception as e:  # noqa: BLE001
+            logger.debug(f"No pude mejorar el pedido: {e}")
+            return pedido
+        if not texto:
+            return pedido
+        from .despertador import buscar_palabra
+
+        encontrado, resto = buscar_palabra(texto, getattr(self._despertador, "_nombre", "Jarvis"))
+        mejor = resto if encontrado else texto
+        logger.info(f"Pedido con el oído bueno: {mejor!r} (el detector oyó {pedido!r})")
+        return mejor if len(mejor) >= 3 else pedido
+
     async def _pedido(self, texto: str) -> None:
         """Dijo "Jarvis, abre Spotify" de corrido: se atiende el pedido sin repetirlo."""
         if self._al_pedido:
@@ -262,7 +286,7 @@ class CompuertaActivacion(FrameProcessor):
                     logger.info(f"¡Jarvis! (por transcripción) pedido: {oido[1]!r}")
                     await self.despertar()
                     if len(oido[1]) >= 3:
-                        await self._pedido(oido[1])
+                        await self._pedido(await self._mejor_pedido(oido[1]))
             return
 
         if self._reloj() < self._eco_hasta:  # cola del eco o del pitido: pasa como silencio

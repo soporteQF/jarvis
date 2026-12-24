@@ -100,6 +100,15 @@ class OidoResiliente(GroqSTTService):
                 return None  # corte de internet o demora: no tiene sentido probar otro modelo de la misma nube
         return None
 
+    async def transcribir_pcm(self, pcm: bytes) -> str | None:
+        """Para el despertador: transcribe con el oído bueno un audio crudo de 16 kHz."""
+        from pipecat.audio.utils import pcm_to_wav
+
+        texto = await self._nube(pcm_to_wav(pcm, 16000))
+        if texto is None and self._local is not None:
+            texto = await asyncio.to_thread(self._local.transcribir, pcm)
+        return texto
+
     async def run_stt(self, audio: bytes):
         pcm = pcm_de_wav(audio)
         segundos = len(pcm) / 2 / 16000

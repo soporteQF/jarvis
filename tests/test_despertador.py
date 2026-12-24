@@ -136,3 +136,21 @@ def test_con_otro_nombre():
         assert interpretar("Nova, prende la luz de la sala").habilidad == "luces"
     finally:
         poner_nombre("Jarvis")
+
+
+async def test_pedido_de_corrido_se_transcribe_con_el_oido_bueno():
+    """El Whisper chico del despertador oye "Jarvis" pero entiende mal el resto; el pedido se vuelve a
+    transcribir con el oído bueno (Groq) antes de atenderlo."""
+    vistos = []
+
+    async def oido_bueno(audio):
+        vistos.append(len(audio))
+        return "Jarvis, abre la carpeta de descargas."
+
+    d = DespertadorPorVoz(lambda a: "Jarvis, abre la carpa de des cargas", confianza)
+    compuerta = CompuertaActivacion(DetectorSordo(), despertador=d, mejorar_pedido=oido_bueno)
+    envio = [*frames(silencio(0.3) + voz(1.0) + silencio(0.6)), SleepFrame(0.3), *frames(silencio(0.1))]
+    abajo, _ = await run_test(compuerta, frames_to_send=envio)
+    append = [f for f in abajo if isinstance(f, LLMMessagesAppendFrame)]
+    assert vistos and vistos[0] > 16000  # le pasó el audio de la frase
+    assert append[0].messages == [{"role": "user", "content": "abre la carpeta de descargas"}]
